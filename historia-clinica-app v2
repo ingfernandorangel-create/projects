@@ -1,0 +1,1039 @@
+// --- CONFIGURACIÓN ---
+const STORAGE_KEY = "historia_clinica_pacientes";
+
+// --- INICIO: CARGA Y MENÚ ---
+document.addEventListener("DOMContentLoaded", function () {
+  mostrarAltas();
+  document.getElementById("mainMenu").addEventListener("click", function (e) {
+    if (e.target.tagName === "A") {
+      const section = e.target.dataset.section;
+      if (section === "altas") mostrarAltas();
+      if (section === "bajas") mostrarBajas();
+      if (section === "modificaciones") mostrarModificaciones();
+      if (section === "consultas") mostrarConsultas();
+      if (section === "reportes") mostrarReportes();
+      document.querySelectorAll("#mainMenu .nav-link").forEach(el => el.classList.remove("active"));
+      e.target.classList.add("active");
+      e.preventDefault();
+    }
+  });
+});
+
+// --- UTILIDADES ---
+function guardarEnBD(pacientes) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(pacientes));
+}
+function cargarDeBD() {
+  return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+}
+function subirImagen(id) {
+  const input = document.getElementById(id);
+  if (input && input.files.length > 0) {
+    const file = input.files[0];
+    return URL.createObjectURL(file);
+  }
+  return "";
+}
+function calculaEdadFromFecha(fecha) {
+  if (!fecha) return "";
+  const hoy = new Date();
+  const nac = new Date(fecha);
+  let edad = hoy.getFullYear() - nac.getFullYear();
+  if (hoy.getMonth() < nac.getMonth() || (hoy.getMonth() === nac.getMonth() && hoy.getDate() < nac.getDate())) {
+    edad--;
+  }
+  return edad;
+}
+function generarExpediente(nombre, fechaNacimiento, secuencia) {
+  const iniciales = nombre.split(" ").map(p => p[0]).join("").toUpperCase();
+  const fecha = fechaNacimiento.replace(/-/g,"").slice(2);
+  return `${iniciales}${fecha}${secuencia.toString().padStart(4,"0")}`;
+}
+
+// --- ALTAS ---
+function mostrarAltas() {
+  // Aquí se muestra el formulario de alta directamente, sin fetch externo
+  document.getElementById("content").innerHTML = getFormularioAlta("alta");
+  document.getElementById("fechaNacimiento").addEventListener("change", () => {
+    document.getElementById("edad").value = calculaEdadFromFecha(document.getElementById("fechaNacimiento").value);
+  });
+  document.getElementById("formAltaPaciente").addEventListener("submit", guardarAltaPaciente);
+}
+
+function guardarAltaPaciente(e) {
+  e.preventDefault();
+  let pacientes = cargarDeBD();
+  const secuencia = pacientes.length + 1;
+  const nombre = document.getElementById("nombreCompleto").value.trim();
+  const fechaNacimiento = document.getElementById("fechaNacimiento").value;
+  const expediente = generarExpediente(nombre, fechaNacimiento, secuencia);
+
+  const paciente = obtenerDatosPacienteForm(expediente, true);
+  pacientes.push(paciente);
+  guardarEnBD(pacientes);
+  document.getElementById("expedienteAsignado").innerHTML =
+    `<div class="alert alert-success">Número de expediente asignado: <b>${expediente}</b></div>`;
+  e.target.reset();
+  document.getElementById("edad").value = "";
+}
+
+function obtenerDatosPacienteForm(expediente, esAlta = false) {
+  function v(id) { return document.getElementById(id) ? document.getElementById(id).value : ""; }
+  function vchk(name) { return Array.from(document.querySelectorAll(`input[name='${name}']:checked`)).map(i=>i.value).join(", "); }
+  function img(id) { return subirImagen(id); }
+  return {
+    expediente,
+    foto: esAlta ? img("foto") : v("foto"),
+    nombre: v("nombreCompleto"),
+    genero: v("genero"),
+    fechaNacimiento: v("fechaNacimiento"),
+    lugarNacimiento: v("lugarNacimiento"),
+    edad: v("edad"),
+    celular: v("celular"),
+    domicilio: v("domicilio"),
+    estadoCivil: v("estadoCivil"),
+    estadoCivilNota: v("estadoCivilNota"),
+    escolaridad: v("escolaridad"),
+    ocupacion: v("ocupacion"),
+    religion: v("religion"),
+    alimentacion: v("alimentacion"),
+    sueno: v("sueno"),
+    digestion: v("digestion"),
+    motivoConsulta: v("motivoConsulta"),
+    familiograma: esAlta ? img("familiograma") : v("familiograma"),
+    familiares: {
+      diabetes: v("diabetes"),
+      diabetesParentesco: v("parentescoDiabetes"),
+      cancer: v("cancer"),
+      cancerParentesco: v("parentescoCancer"),
+      epilepsia: v("epilepsia"),
+      epilepsiaParentesco: v("parentescoEpilepsia"),
+      embolia: v("embolia"),
+      emboliaParentesco: v("parentescoEmbolia"),
+      cardiacas: v("cardiacas"),
+      cardiacasParentesco: v("parentescoCardiacas"),
+      cardiacasTipo: v("tipoCardiacas"),
+      medicamentos: v("medicamentos"),
+      psiquiatricas: v("psiquiatricas"),
+      psiquiatricasTipo: v("tipoPsiquiatricas"),
+      adicciones: v("adicciones")
+    },
+    genosociograma: esAlta ? img("genosociograma") : v("genosociograma"),
+    familiaTipo: vchk("familiaTipo"),
+    sistemaAfectivo: {
+      infancia: v("afectivaInfancia"),
+      adolescencia: v("afectivaAdolescencia"),
+      adultez: v("afectivaAdultez"),
+      vejez: v("afectivaVejez"),
+      influencia: v("afectivaInfluencia")
+    },
+    desarrollo: {
+      infancia: {
+        fisica: v("desinfFisica"),
+        psiquica: v("desinfPsiquica"),
+        social: v("desinfSocial"),
+        espiritual: v("desinfEspiritual")
+      },
+      adolescencia: {
+        fisica: v("desadFisica"),
+        psiquica: v("desadPsiquica"),
+        social: v("desadSocial"),
+        espiritual: v("desadEspiritual")
+      },
+      adultez: {
+        fisica: v("desadulFisica"),
+        psiquica: v("desadulPsiquica"),
+        social: v("desadulSocial"),
+        espiritual: v("desadulEspiritual")
+      },
+      vejez: {
+        fisica: v("desvejezFisica"),
+        psiquica: v("desvejezPsiquica"),
+        social: v("desvejezSocial"),
+        espiritual: v("desvejezEspiritual")
+      }
+    },
+    historiaSalud: {
+      infancia: v("saludInfancia"),
+      adolescencia: v("saludAdolescencia"),
+      adultez: v("saludAdultez"),
+      vejez: v("saludVejez")
+    },
+    historiaSexual: {
+      infancia: v("sexualInfancia"),
+      adolescencia: v("sexualAdolescencia"),
+      adultez: v("sexualAdultez"),
+      vejez: v("sexualVejez"),
+      parejas: v("parejasSignificativas")
+    },
+    actividadEscolar: {
+      infancia: v("escolarInfancia"),
+      adolescencia: v("escolarAdolescencia"),
+      adultez: v("escolarAdultez"),
+      vejez: v("escolarVejez"),
+      trabajoActual: v("trabajoActual"),
+      relacionJefes: v("relacionJefes"),
+      relacionCompaneros: v("relacionCompaneros"),
+      gastoDinero: v("gastoDinero")
+    },
+    lineaVida: esAlta ? img("lineaVida") : v("lineaVida"),
+    autoconcepto: {
+      rostroCuerpo: esAlta ? img("rostroCuerpo") : v("rostroCuerpo"),
+      parecidoFamiliar: v("parecidoFamiliar"),
+      actividadesTiempoLibre: v("actividadesTiempoLibre"),
+      cualidades: v("cualidades"),
+      defectos: v("defectos"),
+      debilidades: v("debilidades"),
+      metas: v("metas"),
+      vidaGeneral: v("vidaGeneral")
+    },
+    temperamentoDominante: v("temperamentoDominante"),
+    temperamentoMenosDominante: v("temperamentoMenosDominante"),
+    canalAprendizaje: v("canalAprendizaje"),
+    areaEspiritual: {
+      culpa: v("espCulpa"),
+      soledad: v("espSoledad"),
+      respeto: v("espRespeto"),
+      honestidad: v("espHonestidad"),
+      compromiso: v("espCompromiso"),
+      esfuerzo: v("espEsfuerzo"),
+      plenitud: v("espPlenitud"),
+      felicidad: v("espFelicidad"),
+      exito: v("espExito"),
+      perdon: v("espPerdon"),
+      divinidad: v("espDivinidad"),
+      amor: v("espAmor"),
+      conflictos: v("espConflictos")
+    },
+    expectativas: v("expectativas"),
+    estado: "activo"
+  };
+}
+
+// --- BAJAS ---
+function mostrarBajas() {
+  document.getElementById("content").innerHTML = `
+    <h4>Bajas de Pacientes</h4>
+    <div id="listaBajaPacientes"></div>
+  `;
+  cargarPacientesBaja();
+}
+function cargarPacientesBaja() {
+  const pacientes = cargarDeBD();
+  const lista = document.getElementById("listaBajaPacientes");
+  lista.innerHTML = "";
+  pacientes.filter(p=>p.estado==="activo").forEach(p => {
+    lista.innerHTML += `
+      <div class="card mb-2">
+        <div class="card-body d-flex justify-content-between align-items-center">
+          <div>
+            <b>${p.nombre}</b> <br>
+            Expediente: <span class="fw-bold">${p.expediente}</span>
+            <span class="badge badge-estado bg-success">ACTIVO</span>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="darBaja('${p.expediente}')">Dar baja</button>
+        </div>
+      </div>
+    `;
+  });
+}
+function darBaja(expediente) {
+  let pacientes = cargarDeBD();
+  pacientes = pacientes.map(p => p.expediente === expediente ? {...p, estado:"baja"} : p);
+  guardarEnBD(pacientes);
+  cargarPacientesBaja();
+}
+
+// --- MODIFICACIONES ---
+function mostrarModificaciones() {
+  document.getElementById("content").innerHTML = `
+    <h4>Modificaciones de Pacientes</h4>
+    <div id="listaModificaPacientes"></div>
+  `;
+  cargarPacientesModificacion();
+}
+function cargarPacientesModificacion() {
+  const pacientes = cargarDeBD();
+  const lista = document.getElementById("listaModificaPacientes");
+  lista.innerHTML = "";
+  pacientes.forEach(p => {
+    lista.innerHTML += `
+      <div class="card mb-2">
+        <div class="card-body d-flex justify-content-between align-items-center">
+          <div>
+            <b>${p.nombre}</b> <br>
+            Expediente: <span class="fw-bold">${p.expediente}</span>
+            <span class="badge badge-estado ${p.estado==='activo'?'bg-success':'bg-danger'}">${p.estado.toUpperCase()}</span>
+          </div>
+          <button class="btn btn-warning btn-sm" onclick="modificarPaciente('${p.expediente}')">Modificar</button>
+        </div>
+      </div>
+    `;
+  });
+}
+
+function modificarPaciente(expediente) {
+  const pacientes = cargarDeBD();
+  const paciente = pacientes.find(p => p.expediente === expediente);
+  if (!paciente) return alert("Paciente no encontrado.");
+
+  document.getElementById("content").innerHTML = getFormularioAlta("mod", paciente);
+
+  document.getElementById("modfechaNacimiento").addEventListener("change", () => {
+    document.getElementById("modedad").value = calculaEdadFromFecha(document.getElementById("modfechaNacimiento").value);
+  });
+
+  document.getElementById("formModPaciente").addEventListener("submit", function(e){
+    e.preventDefault();
+    guardarModificacionPaciente(paciente.expediente);
+  });
+}
+
+function guardarModificacionPaciente(expediente) {
+  let pacientes = cargarDeBD();
+  let idx = pacientes.findIndex(p => p.expediente === expediente);
+  if (idx < 0) return alert("Paciente no encontrado.");
+
+  function v(id) { return document.getElementById(id) ? document.getElementById(id).value : ""; }
+  function vchk(name) { return Array.from(document.querySelectorAll(`input[name='${name}']:checked`)).map(i=>i.value).join(", "); }
+  function img(id, prev) { return subirImagen(id) || prev; }
+
+  let pacienteMod = pacientes[idx];
+
+  pacienteMod.estado = v("modEstado");
+  pacienteMod.foto = img("modfoto", pacienteMod.foto);
+  pacienteMod.nombre = v("modnombreCompleto");
+  pacienteMod.genero = v("modgenero");
+  pacienteMod.fechaNacimiento = v("modfechaNacimiento");
+  pacienteMod.lugarNacimiento = v("modlugarNacimiento");
+  pacienteMod.edad = v("modedad");
+  pacienteMod.celular = v("modcelular");
+  pacienteMod.domicilio = v("moddomicilio");
+  pacienteMod.estadoCivil = v("modestadoCivil");
+  pacienteMod.estadoCivilNota = v("modestadoCivilNota");
+  pacienteMod.escolaridad = v("modescolaridad");
+  pacienteMod.ocupacion = v("modocupacion");
+  pacienteMod.religion = v("modreligion");
+  pacienteMod.alimentacion = v("modalimentacion");
+  pacienteMod.sueno = v("modsueno");
+  pacienteMod.digestion = v("moddigestion");
+  pacienteMod.motivoConsulta = v("modmotivoConsulta");
+  pacienteMod.familiograma = img("modfamiliograma", pacienteMod.familiograma);
+
+  pacienteMod.familiares = {
+    diabetes: v("moddiabetes"),
+    diabetesParentesco: v("modparentescoDiabetes"),
+    cancer: v("modcancer"),
+    cancerParentesco: v("modparentescoCancer"),
+    epilepsia: v("modepilepsia"),
+    epilepsiaParentesco: v("modparentescoEpilepsia"),
+    embolia: v("modembolia"),
+    emboliaParentesco: v("modparentescoEmbolia"),
+    cardiacas: v("modcardiacas"),
+    cardiacasParentesco: v("modparentescoCardiacas"),
+    cardiacasTipo: v("modtipoCardiacas"),
+    medicamentos: v("modmedicamentos"),
+    psiquiatricas: v("modpsiquiatricas"),
+    psiquiatricasTipo: v("modtipoPsiquiatricas"),
+    adicciones: v("modadicciones")
+  };
+
+  pacienteMod.genosociograma = img("modgenosociograma", pacienteMod.genosociograma);
+  pacienteMod.familiaTipo = vchk("modfamiliaTipo");
+
+  pacienteMod.sistemaAfectivo = {
+    infancia: v("modafectivaInfancia"),
+    adolescencia: v("modafectivaAdolescencia"),
+    adultez: v("modafectivaAdultez"),
+    vejez: v("modafectivaVejez"),
+    influencia: v("modafectivaInfluencia")
+  };
+
+  pacienteMod.desarrollo = {
+    infancia: {
+      fisica: v("moddesinfFisica"),
+      psiquica: v("moddesinfPsiquica"),
+      social: v("moddesinfSocial"),
+      espiritual: v("moddesinfEspiritual")
+    },
+    adolescencia: {
+      fisica: v("moddesadFisica"),
+      psiquica: v("moddesadPsiquica"),
+      social: v("moddesadSocial"),
+      espiritual: v("moddesadEspiritual")
+    },
+    adultez: {
+      fisica: v("moddesadulFisica"),
+      psiquica: v("moddesadulPsiquica"),
+      social: v("moddesadulSocial"),
+      espiritual: v("moddesadulEspiritual")
+    },
+    vejez: {
+      fisica: v("moddesvejezFisica"),
+      psiquica: v("moddesvejezPsiquica"),
+      social: v("moddesvejezSocial"),
+      espiritual: v("moddesvejezEspiritual")
+    }
+  };
+
+  pacienteMod.historiaSalud = {
+    infancia: v("modsaludInfancia"),
+    adolescencia: v("modsaludAdolescencia"),
+    adultez: v("modsaludAdultez"),
+    vejez: v("modsaludVejez")
+  };
+
+  pacienteMod.historiaSexual = {
+    infancia: v("modsexualInfancia"),
+    adolescencia: v("modsexualAdolescencia"),
+    adultez: v("modsexualAdultez"),
+    vejez: v("modsexualVejez"),
+    parejas: v("modparejasSignificativas")
+  };
+
+  pacienteMod.actividadEscolar = {
+    infancia: v("modescolarInfancia"),
+    adolescencia: v("modescolarAdolescencia"),
+    adultez: v("modescolarAdultez"),
+    vejez: v("modescolarVejez"),
+    trabajoActual: v("modtrabajoActual"),
+    relacionJefes: v("modrelacionJefes"),
+    relacionCompaneros: v("modrelacionCompaneros"),
+    gastoDinero: v("modgastoDinero")
+  };
+
+  pacienteMod.lineaVida = img("modlineaVida", pacienteMod.lineaVida);
+
+  pacienteMod.autoconcepto = {
+    rostroCuerpo: img("modrostroCuerpo", pacienteMod.autoconcepto.rostroCuerpo),
+    parecidoFamiliar: v("modparecidoFamiliar"),
+    actividadesTiempoLibre: v("modactividadesTiempoLibre"),
+    cualidades: v("modcualidades"),
+    defectos: v("moddefectos"),
+    debilidades: v("moddebilidades"),
+    metas: v("modmetas"),
+    vidaGeneral: v("modvidaGeneral")
+  };
+
+  pacienteMod.temperamentoDominante = v("modtemperamentoDominante");
+  pacienteMod.temperamentoMenosDominante = v("modtemperamentoMenosDominante");
+  pacienteMod.canalAprendizaje = v("modcanalAprendizaje");
+
+  pacienteMod.areaEspiritual = {
+    culpa: v("modespCulpa"),
+    soledad: v("modespSoledad"),
+    respeto: v("modespRespeto"),
+    honestidad: v("modespHonestidad"),
+    compromiso: v("modespCompromiso"),
+    esfuerzo: v("modespEsfuerzo"),
+    plenitud: v("modespPlenitud"),
+    felicidad: v("modespFelicidad"),
+    exito: v("modespExito"),
+    perdon: v("modespPerdon"),
+    divinidad: v("modespDivinidad"),
+    amor: v("modespAmor"),
+    conflictos: v("modespConflictos")
+  };
+
+  pacienteMod.expectativas = v("modexpectativas");
+
+  pacientes[idx] = pacienteMod;
+  guardarEnBD(pacientes);
+
+  alert("Paciente actualizado correctamente.");
+  mostrarModificaciones();
+}
+
+// --- CONSULTAS ---
+function mostrarConsultas() {
+  document.getElementById("content").innerHTML = `
+    <h4>Consulta de Pacientes</h4>
+    <input type="text" id="busquedaPaciente" class="form-control mb-2" placeholder="Buscar por nombre o expediente">
+    <div id="resultadosBusqueda"></div>
+  `;
+  cargarPacientesConsulta();
+  document.getElementById("busquedaPaciente").addEventListener("input", buscarPacienteConsulta);
+}
+function cargarPacientesConsulta(filtro = "") {
+  const pacientes = cargarDeBD();
+  const lista = document.getElementById("resultadosBusqueda");
+  lista.innerHTML = "";
+  const filtrados = pacientes.filter(p =>
+    p.nombre.toLowerCase().includes(filtro.toLowerCase()) ||
+    p.expediente.toLowerCase().includes(filtro.toLowerCase())
+  );
+  if (filtrados.length === 0) {
+    lista.innerHTML = "<div class='alert alert-warning'>No se encontraron pacientes.</div>";
+    return;
+  }
+  filtrados.forEach(p => {
+    lista.innerHTML += `
+      <div class="card mb-2">
+        <div class="card-body d-flex justify-content-between align-items-center">
+          <div>
+            <b>${p.nombre}</b> <br>
+            Expediente: <span class="fw-bold">${p.expediente}</span>
+            <span class="badge badge-estado ${p.estado==='activo'?'bg-success':'bg-danger'}">${p.estado.toUpperCase()}</span>
+          </div>
+          <button class="btn btn-outline-primary btn-sm" onclick="verExpediente('${p.expediente}')">Ver expediente</button>
+        </div>
+      </div>
+    `;
+  });
+}
+function buscarPacienteConsulta() {
+  const filtro = document.getElementById("busquedaPaciente").value;
+  cargarPacientesConsulta(filtro);
+}
+function verExpediente(expediente) {
+  const pacientes = cargarDeBD();
+  const p = pacientes.find(p => p.expediente === expediente);
+  if (!p) return;
+  let html = `
+    <div class="card">
+      <div class="card-header">
+        <b>Expediente #${p.expediente}</b>
+        <span class="badge badge-estado ${p.estado === "activo" ? "bg-success" : "bg-danger"} ms-2">${p.estado.toUpperCase()}</span>
+        <button class="btn btn-outline-secondary float-end" onclick="window.print()">Imprimir</button>
+      </div>
+      <div class="card-body">
+        ${p.foto ? `<p><b>Foto:</b><br><img src="${p.foto}" style="max-width:200px"></p>` : ""}
+        <h5>FICHA DE IDENTIFICACIÓN</h5>
+        <p><b>Nombre:</b> ${p.nombre}</p>
+        <p><b>Género:</b> ${p.genero}</p>
+        <p><b>Fecha de nacimiento:</b> ${p.fechaNacimiento}</p>
+        <p><b>Lugar de nacimiento:</b> ${p.lugarNacimiento}</p>
+        <p><b>Edad:</b> ${p.edad}</p>
+        <p><b>Celular:</b> ${p.celular}</p>
+        <p><b>Domicilio:</b> ${p.domicilio}</p>
+        <p><b>Estado civil:</b> ${p.estadoCivil} ${p.estadoCivilNota ? `<span class="text-muted">(${p.estadoCivilNota})</span>` : ""}</p>
+        <p><b>Escolaridad:</b> ${p.escolaridad}</p>
+        <p><b>Ocupación:</b> ${p.ocupacion}</p>
+        <p><b>Religión:</b> ${p.religion}</p>
+        <p><b>Alimentación:</b> ${p.alimentacion}</p>
+        <p><b>Sueño:</b> ${p.sueno}</p>
+        <p><b>Digestión:</b> ${p.digestion}</p>
+        <p><b>Motivo de consulta:</b> <br><textarea class="form-control wide" rows="3" disabled>${p.motivoConsulta}</textarea></p>
+        <h5>Familiograma Transpersonal</h5>
+        ${p.familiograma ? `<img src="${p.familiograma}" style="max-width:200px"><br>` : ""}
+        <p>
+          <b>Diabetes:</b> ${p.familiares.diabetes} ${p.familiares.diabetesParentesco}<br>
+          <b>Cáncer:</b> ${p.familiares.cancer} ${p.familiares.cancerParentesco}<br>
+          <b>Epilepsia:</b> ${p.familiares.epilepsia} ${p.familiares.epilepsiaParentesco}<br>
+          <b>Embolia/Trombosis:</b> ${p.familiares.embolia} ${p.familiares.emboliaParentesco}<br>
+          <b>Cardiacas:</b> ${p.familiares.cardiacas} ${p.familiares.cardiacasParentesco} ${p.familiares.cardiacasTipo}<br>
+          <b>Medicamentos:</b> ${p.familiares.medicamentos}<br>
+          <b>Psiquiátricas:</b> ${p.familiares.psiquiatricas} ${p.familiares.psiquiatricasTipo}<br>
+          <b>Adicciones:</b> ${p.familiares.adicciones}
+        </p>
+        <h5>Genosociograma</h5>
+        ${p.genosociograma ? `<img src="${p.genosociograma}" style="max-width:200px"><br>` : ""}
+        <p><b>Familia:</b> ${p.familiaTipo}</p>
+        <h5>Sistema de Relaciones Afectivas Emocionales</h5>
+        <p>
+          <b>Infancia:</b> ${p.sistemaAfectivo.infancia}<br>
+          <b>Adolescencia:</b> ${p.sistemaAfectivo.adolescencia}<br>
+          <b>Adultez:</b> ${p.sistemaAfectivo.adultez}<br>
+          <b>Vejez:</b> ${p.sistemaAfectivo.vejez}<br>
+          <b>Influencia:</b> ${p.sistemaAfectivo.influencia}
+        </p>
+        <h5>Desarrollo Estructura</h5>
+        <p>
+          <b>Infancia:</b> Física: ${p.desarrollo.infancia.fisica}, Psíquica: ${p.desarrollo.infancia.psiquica}, Social: ${p.desarrollo.infancia.social}, Espiritual: ${p.desarrollo.infancia.espiritual}<br>
+          <b>Adolescencia:</b> Física: ${p.desarrollo.adolescencia.fisica}, Psíquica: ${p.desarrollo.adolescencia.psiquica}, Social: ${p.desarrollo.adolescencia.social}, Espiritual: ${p.desarrollo.adolescencia.espiritual}<br>
+          <b>Adultez:</b> Física: ${p.desarrollo.adultez.fisica}, Psíquica: ${p.desarrollo.adultez.psiquica}, Social: ${p.desarrollo.adultez.social}, Espiritual: ${p.desarrollo.adultez.espiritual}<br>
+          <b>Vejez:</b> Física: ${p.desarrollo.vejez.fisica}, Psíquica: ${p.desarrollo.vejez.psiquica}, Social: ${p.desarrollo.vejez.social}, Espiritual: ${p.desarrollo.vejez.espiritual}
+        </p>
+        <h5>Historia de Salud</h5>
+        <p><b>Infancia:</b> ${p.historiaSalud.infancia}<br>
+           <b>Adolescencia:</b> ${p.historiaSalud.adolescencia}<br>
+           <b>Adultez:</b> ${p.historiaSalud.adultez}<br>
+           <b>Vejez:</b> ${p.historiaSalud.vejez}</p>
+        <h5>Historia Sexual</h5>
+        <p><b>Infancia:</b> ${p.historiaSexual.infancia}<br>
+           <b>Adolescencia:</b> ${p.historiaSexual.adolescencia}<br>
+           <b>Adultez:</b> ${p.historiaSexual.adultez}<br>
+           <b>Vejez:</b> ${p.historiaSexual.vejez}<br>
+           <b>Parejas significativas:</b> ${p.historiaSexual.parejas}</p>
+        <h5>Historia Escolar y Profesional</h5>
+        <p><b>Infancia:</b> ${p.actividadEscolar.infancia}<br>
+           <b>Adolescencia:</b> ${p.actividadEscolar.adolescencia}<br>
+           <b>Adultez:</b> ${p.actividadEscolar.adultez}<br>
+           <b>Vejez:</b> ${p.actividadEscolar.vejez}<br>
+           <b>Trabajo actual:</b> ${p.actividadEscolar.trabajoActual}<br>
+           <b>Relación jefes:</b> ${p.actividadEscolar.relacionJefes}<br>
+           <b>Relación compañeros:</b> ${p.actividadEscolar.relacionCompaneros}<br>
+           <b>Gasto dinero:</b> ${p.actividadEscolar.gastoDinero}</p>
+        <h5>Línea de Vida Transpersonal</h5>
+        ${p.lineaVida ? `<img src="${p.lineaVida}" style="max-width:200px"><br>` : ""}
+        <h5>Autoconcepto y Aspectos Personales</h5>
+        ${p.autoconcepto.rostroCuerpo ? `<img src="${p.autoconcepto.rostroCuerpo}" style="max-width:200px"><br>` : ""}
+        <p>
+          <b>Parecido familiar:</b> ${p.autoconcepto.parecidoFamiliar}<br>
+          <b>Actividades tiempo libre:</b> ${p.autoconcepto.actividadesTiempoLibre}<br>
+          <b>Cualidades:</b> ${p.autoconcepto.cualidades}<br>
+          <b>Defectos:</b> ${p.autoconcepto.defectos}<br>
+          <b>Debilidades:</b> ${p.autoconcepto.debilidades}<br>
+          <b>Metas:</b> ${p.autoconcepto.metas}<br>
+          <b>Vida general:</b> ${p.autoconcepto.vidaGeneral}
+        </p>
+        <p>
+          <b>Temperamento dominante:</b> ${p.temperamentoDominante}<br>
+          <b>Temperamento menos dominante:</b> ${p.temperamentoMenosDominante}<br>
+          <b>Canal de aprendizaje:</b> ${p.canalAprendizaje}
+        </p>
+        <h5>Área Espiritual</h5>
+        <p>
+          <b>Culpa:</b> ${p.areaEspiritual.culpa}<br>
+          <b>Soledad:</b> ${p.areaEspiritual.soledad}<br>
+          <b>Respeto:</b> ${p.areaEspiritual.respeto}<br>
+          <b>Honestidad:</b> ${p.areaEspiritual.honestidad}<br>
+          <b>Compromiso:</b> ${p.areaEspiritual.compromiso}<br>
+          <b>Esfuerzo:</b> ${p.areaEspiritual.esfuerzo}<br>
+          <b>Plenitud:</b> ${p.areaEspiritual.plenitud}<br>
+          <b>Felicidad:</b> ${p.areaEspiritual.felicidad}<br>
+          <b>Éxito:</b> ${p.areaEspiritual.exito}<br>
+          <b>Perdón:</b> ${p.areaEspiritual.perdon}<br>
+          <b>Divinidad:</b> ${p.areaEspiritual.divinidad}<br>
+          <b>Amor:</b> ${p.areaEspiritual.amor}<br>
+          <b>Conflictos:</b> ${p.areaEspiritual.conflictos}
+        </p>
+        <h5>Expectativas Generales</h5>
+        <p>${p.expectativas}</p>
+      </div>
+    </div>
+    <button class="btn btn-secondary mt-2" onclick="mostrarConsultas()">Volver</button>
+  `;
+  document.getElementById("content").innerHTML = html;
+}
+
+// --- REPORTES ---
+function mostrarReportes() {
+  document.getElementById("content").innerHTML = `
+    <ul class="nav nav-tabs" id="reportesTabs" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="activos-tab" data-bs-toggle="tab" data-bs-target="#activos" type="button" role="tab" aria-controls="activos" aria-selected="true">
+          Pacientes Activos
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="bajas-tab" data-bs-toggle="tab" data-bs-target="#bajas" type="button" role="tab" aria-controls="bajas" aria-selected="false">
+          Pacientes Dados de Baja
+        </button>
+      </li>
+    </ul>
+    <div class="tab-content mt-3">
+      <div class="tab-pane fade show active" id="activos" role="tabpanel" aria-labelledby="activos-tab">
+        <button id="btnImprimirActivos" class="btn btn-outline-secondary mb-2">Imprimir</button>
+        <div id="tablaPacientesReporteActivos"></div>
+      </div>
+      <div class="tab-pane fade" id="bajas" role="tabpanel" aria-labelledby="bajas-tab">
+        <button id="btnImprimirBaja" class="btn btn-outline-secondary mb-2">Imprimir</button>
+        <div id="tablaPacientesReporteBaja"></div>
+      </div>
+    </div>
+  `;
+  mostrarTablaPacientesReporte("activo", "tablaPacientesReporteActivos");
+  mostrarTablaPacientesReporte("baja", "tablaPacientesReporteBaja");
+  document.getElementById("btnImprimirActivos").addEventListener("click", () => window.print());
+  document.getElementById("btnImprimirBaja").addEventListener("click", () => window.print());
+}
+
+function mostrarTablaPacientesReporte(estado, divId) {
+  const pacientes = cargarDeBD();
+  const div = document.getElementById(divId);
+  if (!div) return;
+  const filtrados = pacientes.filter(p => p.estado === estado);
+  div.innerHTML = `
+    <table class="table table-bordered table-striped">
+      <thead>
+        <tr>
+          <th>Expediente</th>
+          <th>Nombre</th>
+          <th>Edad</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${filtrados.map(p => `
+          <tr>
+            <td>${p.expediente}</td>
+            <td>${p.nombre}</td>
+            <td>${p.edad}</td>
+            <td><span class="badge badge-estado ${p.estado === "activo" ? "bg-success" : "bg-danger"}">${p.estado.toUpperCase()}</span></td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+// --- FORMULARIO HTML ---
+// Este formulario se usa tanto para alta como para modificación.
+// Si es modificación, los campos tendrán el prefijo "mod" y se llenarán con los datos del paciente.
+function getFormularioAlta(tipo, paciente = null) {
+  // tipo: "alta" o "mod"
+  // paciente: objeto con datos para edición (solo para tipo "mod")
+  const pref = tipo === "mod" ? "mod" : "";
+  // Para modificación, agregamos el select para el estado.
+  const estadoSelect = tipo === "mod" ? `
+    <div class="mb-3">
+      <label for="${pref}Estado" class="form-label">Estado</label>
+      <select id="${pref}Estado" class="form-select">
+        <option value="activo" ${paciente && paciente.estado==="activo"?"selected":""}>Activo</option>
+        <option value="baja" ${paciente && paciente.estado==="baja"?"selected":""}>Dado de Baja</option>
+      </select>
+    </div>
+  ` : "";
+
+  return `
+    <form id="${tipo==="alta"?"formAltaPaciente":"formModPaciente"}" enctype="multipart/form-data">
+      <h4>${tipo==="alta"?"Alta de Paciente":"Modificar Paciente"}</h4>
+      ${estadoSelect}
+      <div class="mb-3">
+        <label class="form-label">Foto</label>
+        ${paciente && paciente.foto ? `<img src="${paciente.foto}" style="max-width:120px"><br>` : ""}
+        <input type="file" class="form-control" id="${pref}foto" accept="image/*">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Nombre completo</label>
+        <input type="text" class="form-control" id="${pref}nombreCompleto" value="${paciente ? paciente.nombre : ""}" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Género</label>
+        <select id="${pref}genero" class="form-select">
+          <option value="Masculino" ${paciente && paciente.genero==="Masculino"?"selected":""}>Masculino</option>
+          <option value="Femenino" ${paciente && paciente.genero==="Femenino"?"selected":""}>Femenino</option>
+        </select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Fecha de nacimiento</label>
+        <input type="date" class="form-control" id="${pref}fechaNacimiento" value="${paciente ? paciente.fechaNacimiento : ""}" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Edad</label>
+        <input type="text" class="form-control" id="${pref}edad" value="${paciente ? paciente.edad : ""}" disabled>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Lugar de nacimiento</label>
+        <input type="text" class="form-control" id="${pref}lugarNacimiento" value="${paciente ? paciente.lugarNacimiento : ""}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Celular</label>
+        <input type="tel" class="form-control" id="${pref}celular" value="${paciente ? paciente.celular : ""}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Domicilio</label>
+        <input type="text" class="form-control" id="${pref}domicilio" value="${paciente ? paciente.domicilio : ""}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Estado Civil</label>
+        <select id="${pref}estadoCivil" class="form-select">
+          <option value="Soltero" ${paciente && paciente.estadoCivil==="Soltero"?"selected":""}>Soltero</option>
+          <option value="Casado" ${paciente && paciente.estadoCivil==="Casado"?"selected":""}>Casado</option>
+          <option value="Union Libre" ${paciente && paciente.estadoCivil==="Union Libre"?"selected":""}>Unión Libre</option>
+          <option value="Separado" ${paciente && paciente.estadoCivil==="Separado"?"selected":""}>Separado</option>
+          <option value="Divorciado" ${paciente && paciente.estadoCivil==="Divorciado"?"selected":""}>Divorciado</option>
+          <option value="Viudez" ${paciente && paciente.estadoCivil==="Viudez"?"selected":""}>Viudez</option>
+        </select>
+        <input type="text" class="form-control mt-1" id="${pref}estadoCivilNota" value="${paciente ? paciente.estadoCivilNota : ""}" placeholder="Notas">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Escolaridad</label>
+        <input type="text" class="form-control" id="${pref}escolaridad" value="${paciente ? paciente.escolaridad : ""}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Ocupación</label>
+        <input type="text" class="form-control" id="${pref}ocupacion" value="${paciente ? paciente.ocupacion : ""}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Religión</label>
+        <input type="text" class="form-control" id="${pref}religion" value="${paciente ? paciente.religion : ""}">
+      </div>
+      <div class="row">
+        <div class="mb-3 col-md-4">
+          <label class="form-label">Alimentación</label>
+          <input type="text" class="form-control" id="${pref}alimentacion" value="${paciente ? paciente.alimentacion : ""}">
+        </div>
+        <div class="mb-3 col-md-4">
+          <label class="form-label">Sueño</label>
+          <input type="text" class="form-control" id="${pref}sueno" value="${paciente ? paciente.sueno : ""}">
+        </div>
+        <div class="mb-3 col-md-4">
+          <label class="form-label">Digestión</label>
+          <input type="text" class="form-control" id="${pref}digestion" value="${paciente ? paciente.digestion : ""}">
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Motivo de la Consulta</label>
+        <textarea class="form-control wide" id="${pref}motivoConsulta" rows="3">${paciente ? paciente.motivoConsulta : ""}</textarea>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Familiograma</label>
+        ${paciente && paciente.familiograma ? `<img src="${paciente.familiograma}" style="max-width:120px"><br>` : ""}
+        <input type="file" class="form-control" id="${pref}familiograma" accept="image/*">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Antecedentes Familiares</label>
+        <div class="row">
+          <div class="col-md-4">
+            <label>Diabetes</label>
+            <input type="text" class="form-control" id="${pref}diabetes" value="${paciente ? paciente.familiares.diabetes : ""}">
+            <input type="text" class="form-control" id="${pref}parentescoDiabetes" value="${paciente ? paciente.familiares.diabetesParentesco : ""}" placeholder="Parentesco">
+          </div>
+          <div class="col-md-4">
+            <label>Cáncer</label>
+            <input type="text" class="form-control" id="${pref}cancer" value="${paciente ? paciente.familiares.cancer : ""}">
+            <input type="text" class="form-control" id="${pref}parentescoCancer" value="${paciente ? paciente.familiares.cancerParentesco : ""}" placeholder="Parentesco">
+          </div>
+          <div class="col-md-4">
+            <label>Epilepsia</label>
+            <input type="text" class="form-control" id="${pref}epilepsia" value="${paciente ? paciente.familiares.epilepsia : ""}">
+            <input type="text" class="form-control" id="${pref}parentescoEpilepsia" value="${paciente ? paciente.familiares.epilepsiaParentesco : ""}" placeholder="Parentesco">
+          </div>
+        </div>
+        <div class="row mt-1">
+          <div class="col-md-4">
+            <label>Embolia/Trombosis</label>
+            <input type="text" class="form-control" id="${pref}embolia" value="${paciente ? paciente.familiares.embolia : ""}">
+            <input type="text" class="form-control" id="${pref}parentescoEmbolia" value="${paciente ? paciente.familiares.emboliaParentesco : ""}" placeholder="Parentesco">
+          </div>
+          <div class="col-md-4">
+            <label>Cardiacas</label>
+            <input type="text" class="form-control" id="${pref}cardiacas" value="${paciente ? paciente.familiares.cardiacas : ""}">
+            <input type="text" class="form-control" id="${pref}parentescoCardiacas" value="${paciente ? paciente.familiares.cardiacasParentesco : ""}" placeholder="Parentesco">
+            <input type="text" class="form-control" id="${pref}tipoCardiacas" value="${paciente ? paciente.familiares.cardiacasTipo : ""}" placeholder="Tipo">
+          </div>
+          <div class="col-md-4">
+            <label>Medicamentos</label>
+            <input type="text" class="form-control" id="${pref}medicamentos" value="${paciente ? paciente.familiares.medicamentos : ""}">
+          </div>
+        </div>
+        <div class="row mt-1">
+          <div class="col-md-4">
+            <label>Psiquiátricas</label>
+            <input type="text" class="form-control" id="${pref}psiquiatricas" value="${paciente ? paciente.familiares.psiquiatricas : ""}">
+            <input type="text" class="form-control" id="${pref}tipoPsiquiatricas" value="${paciente ? paciente.familiares.psiquiatricasTipo : ""}">
+          </div>
+          <div class="col-md-4">
+            <label>Adicciones</label>
+            <input type="text" class="form-control" id="${pref}adicciones" value="${paciente ? paciente.familiares.adicciones : ""}">
+          </div>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Genosociograma</label>
+        ${paciente && paciente.genosociograma ? `<img src="${paciente.genosociograma}" style="max-width:120px"><br>` : ""}
+        <input type="file" class="form-control" id="${pref}genosociograma" accept="image/*">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Tipo de Familia</label>
+        <div>
+          <label><input type="checkbox" name="${pref}familiaTipo" value="Nuclear"> Nuclear</label>
+          <label><input type="checkbox" name="${pref}familiaTipo" value="Extensa"> Extensa</label>
+          <label><input type="checkbox" name="${pref}familiaTipo" value="Monoparental"> Monoparental</label>
+          <label><input type="checkbox" name="${pref}familiaTipo" value="Reconstituida"> Reconstituida</label>
+          <label><input type="checkbox" name="${pref}familiaTipo" value="Adoptiva"> Adoptiva</label>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Sistema Afectivo</label>
+        <div class="row">
+          <div class="col-md-3">
+            <label>Infancia</label>
+            <input type="text" class="form-control" id="${pref}afectivaInfancia" value="${paciente ? paciente.sistemaAfectivo.infancia : ""}">
+          </div>
+          <div class="col-md-3">
+            <label>Adolescencia</label>
+            <input type="text" class="form-control" id="${pref}afectivaAdolescencia" value="${paciente ? paciente.sistemaAfectivo.adolescencia : ""}">
+          </div>
+          <div class="col-md-3">
+            <label>Adultez</label>
+            <input type="text" class="form-control" id="${pref}afectivaAdultez" value="${paciente ? paciente.sistemaAfectivo.adultez : ""}">
+          </div>
+          <div class="col-md-3">
+            <label>Vejez</label>
+            <input type="text" class="form-control" id="${pref}afectivaVejez" value="${paciente ? paciente.sistemaAfectivo.vejez : ""}">
+          </div>
+        </div>
+        <label>Influencia</label>
+        <input type="text" class="form-control" id="${pref}afectivaInfluencia" value="${paciente ? paciente.sistemaAfectivo.influencia : ""}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Desarrollo Estructura</label>
+        <div class="row">
+          <div class="col-md-3">
+            <label>Infancia</label>
+            <input type="text" class="form-control" id="${pref}desinfFisica" placeholder="Física" value="${paciente ? paciente.desarrollo.infancia.fisica : ""}">
+            <input type="text" class="form-control" id="${pref}desinfPsiquica" placeholder="Psíquica" value="${paciente ? paciente.desarrollo.infancia.psiquica : ""}">
+            <input type="text" class="form-control" id="${pref}desinfSocial" placeholder="Social" value="${paciente ? paciente.desarrollo.infancia.social : ""}">
+            <input type="text" class="form-control" id="${pref}desinfEspiritual" placeholder="Espiritual" value="${paciente ? paciente.desarrollo.infancia.espiritual : ""}">
+          </div>
+          <div class="col-md-3">
+            <label>Adolescencia</label>
+            <input type="text" class="form-control" id="${pref}desadFisica" placeholder="Física" value="${paciente ? paciente.desarrollo.adolescencia.fisica : ""}">
+            <input type="text" class="form-control" id="${pref}desadPsiquica" placeholder="Psíquica" value="${paciente ? paciente.desarrollo.adolescencia.psiquica : ""}">
+            <input type="text" class="form-control" id="${pref}desadSocial" placeholder="Social" value="${paciente ? paciente.desarrollo.adolescencia.social : ""}">
+            <input type="text" class="form-control" id="${pref}desadEspiritual" placeholder="Espiritual" value="${paciente ? paciente.desarrollo.adolescencia.espiritual : ""}">
+          </div>
+          <div class="col-md-3">
+            <label>Adultez</label>
+            <input type="text" class="form-control" id="${pref}desadulFisica" placeholder="Física" value="${paciente ? paciente.desarrollo.adultez.fisica : ""}">
+            <input type="text" class="form-control" id="${pref}desadulPsiquica" placeholder="Psíquica" value="${paciente ? paciente.desarrollo.adultez.psiquica : ""}">
+            <input type="text" class="form-control" id="${pref}desadulSocial" placeholder="Social" value="${paciente ? paciente.desarrollo.adultez.social : ""}">
+            <input type="text" class="form-control" id="${pref}desadulEspiritual" placeholder="Espiritual" value="${paciente ? paciente.desarrollo.adultez.espiritual : ""}">
+          </div>
+          <div class="col-md-3">
+            <label>Vejez</label>
+            <input type="text" class="form-control" id="${pref}desvejezFisica" placeholder="Física" value="${paciente ? paciente.desarrollo.vejez.fisica : ""}">
+            <input type="text" class="form-control" id="${pref}desvejezPsiquica" placeholder="Psíquica" value="${paciente ? paciente.desarrollo.vejez.psiquica : ""}">
+            <input type="text" class="form-control" id="${pref}desvejezSocial" placeholder="Social" value="${paciente ? paciente.desarrollo.vejez.social : ""}">
+            <input type="text" class="form-control" id="${pref}desvejezEspiritual" placeholder="Espiritual" value="${paciente ? paciente.desarrollo.vejez.espiritual : ""}">
+          </div>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Historia de Salud</label>
+        <div class="row">
+          <div class="col-md-3"><input type="text" class="form-control" id="${pref}saludInfancia" placeholder="Infancia" value="${paciente ? paciente.historiaSalud.infancia : ""}"></div>
+          <div class="col-md-3"><input type="text" class="form-control" id="${pref}saludAdolescencia" placeholder="Adolescencia" value="${paciente ? paciente.historiaSalud.adolescencia : ""}"></div>
+          <div class="col-md-3"><input type="text" class="form-control" id="${pref}saludAdultez" placeholder="Adultez" value="${paciente ? paciente.historiaSalud.adultez : ""}"></div>
+          <div class="col-md-3"><input type="text" class="form-control" id="${pref}saludVejez" placeholder="Vejez" value="${paciente ? paciente.historiaSalud.vejez : ""}"></div>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Historia Sexual</label>
+        <div class="row">
+          <div class="col-md-3"><input type="text" class="form-control" id="${pref}sexualInfancia" placeholder="Infancia" value="${paciente ? paciente.historiaSexual.infancia : ""}"></div>
+          <div class="col-md-3"><input type="text" class="form-control" id="${pref}sexualAdolescencia" placeholder="Adolescencia" value="${paciente ? paciente.historiaSexual.adolescencia : ""}"></div>
+          <div class="col-md-3"><input type="text" class="form-control" id="${pref}sexualAdultez" placeholder="Adultez" value="${paciente ? paciente.historiaSexual.adultez : ""}"></div>
+          <div class="col-md-3"><input type="text" class="form-control" id="${pref}sexualVejez" placeholder="Vejez" value="${paciente ? paciente.historiaSexual.vejez : ""}"></div>
+        </div>
+        <input type="text" class="form-control mt-1" id="${pref}parejasSignificativas" placeholder="Parejas significativas" value="${paciente ? paciente.historiaSexual.parejas : ""}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Actividad Escolar y Profesional</label>
+        <div class="row">
+          <div class="col-md-3"><input type="text" class="form-control" id="${pref}escolarInfancia" placeholder="Infancia" value="${paciente ? paciente.actividadEscolar.infancia : ""}"></div>
+          <div class="col-md-3"><input type="text" class="form-control" id="${pref}escolarAdolescencia" placeholder="Adolescencia" value="${paciente ? paciente.actividadEscolar.adolescencia : ""}"></div>
+          <div class="col-md-3"><input type="text" class="form-control" id="${pref}escolarAdultez" placeholder="Adultez" value="${paciente ? paciente.actividadEscolar.adultez : ""}"></div>
+          <div class="col-md-3"><input type="text" class="form-control" id="${pref}escolarVejez" placeholder="Vejez" value="${paciente ? paciente.actividadEscolar.vejez : ""}"></div>
+        </div>
+        <input type="text" class="form-control mt-1" id="${pref}trabajoActual" placeholder="Trabajo actual" value="${paciente ? paciente.actividadEscolar.trabajoActual : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}relacionJefes" placeholder="Relación con jefes" value="${paciente ? paciente.actividadEscolar.relacionJefes : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}relacionCompaneros" placeholder="Relación con compañeros" value="${paciente ? paciente.actividadEscolar.relacionCompaneros : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}gastoDinero" placeholder="Gasto de dinero" value="${paciente ? paciente.actividadEscolar.gastoDinero : ""}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Línea de Vida</label>
+        ${paciente && paciente.lineaVida ? `<img src="${paciente.lineaVida}" style="max-width:120px"><br>` : ""}
+        <input type="file" class="form-control" id="${pref}lineaVida" accept="image/*">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Autoconcepto</label>
+        ${paciente && paciente.autoconcepto.rostroCuerpo ? `<img src="${paciente.autoconcepto.rostroCuerpo}" style="max-width:120px"><br>` : ""}
+        <input type="file" class="form-control" id="${pref}rostroCuerpo" accept="image/*">
+        <input type="text" class="form-control mt-1" id="${pref}parecidoFamiliar" placeholder="Parecido familiar" value="${paciente ? paciente.autoconcepto.parecidoFamiliar : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}actividadesTiempoLibre" placeholder="Actividades tiempo libre" value="${paciente ? paciente.autoconcepto.actividadesTiempoLibre : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}cualidades" placeholder="Cualidades" value="${paciente ? paciente.autoconcepto.cualidades : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}defectos" placeholder="Defectos" value="${paciente ? paciente.autoconcepto.defectos : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}debilidades" placeholder="Debilidades" value="${paciente ? paciente.autoconcepto.debilidades : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}metas" placeholder="Metas" value="${paciente ? paciente.autoconcepto.metas : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}vidaGeneral" placeholder="Vida general" value="${paciente ? paciente.autoconcepto.vidaGeneral : ""}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Temperamento dominante</label>
+        <input type="text" class="form-control" id="${pref}temperamentoDominante" value="${paciente ? paciente.temperamentoDominante : ""}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Temperamento menos dominante</label>
+        <input type="text" class="form-control" id="${pref}temperamentoMenosDominante" value="${paciente ? paciente.temperamentoMenosDominante : ""}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Canal de aprendizaje</label>
+        <input type="text" class="form-control" id="${pref}canalAprendizaje" value="${paciente ? paciente.canalAprendizaje : ""}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Área Espiritual</label>
+        <input type="text" class="form-control mt-1" id="${pref}espCulpa" placeholder="Culpa" value="${paciente ? paciente.areaEspiritual.culpa : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}espSoledad" placeholder="Soledad" value="${paciente ? paciente.areaEspiritual.soledad : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}espRespeto" placeholder="Respeto" value="${paciente ? paciente.areaEspiritual.respeto : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}espHonestidad" placeholder="Honestidad" value="${paciente ? paciente.areaEspiritual.honestidad : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}espCompromiso" placeholder="Compromiso" value="${paciente ? paciente.areaEspiritual.compromiso : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}espEsfuerzo" placeholder="Esfuerzo" value="${paciente ? paciente.areaEspiritual.esfuerzo : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}espPlenitud" placeholder="Plenitud" value="${paciente ? paciente.areaEspiritual.plenitud : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}espFelicidad" placeholder="Felicidad" value="${paciente ? paciente.areaEspiritual.felicidad : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}espExito" placeholder="Éxito" value="${paciente ? paciente.areaEspiritual.exito : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}espPerdon" placeholder="Perdón" value="${paciente ? paciente.areaEspiritual.perdon : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}espDivinidad" placeholder="Divinidad" value="${paciente ? paciente.areaEspiritual.divinidad : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}espAmor" placeholder="Amor" value="${paciente ? paciente.areaEspiritual.amor : ""}">
+        <input type="text" class="form-control mt-1" id="${pref}espConflictos" placeholder="Conflictos" value="${paciente ? paciente.areaEspiritual.conflictos : ""}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Expectativas</label>
+        <textarea class="form-control wide" id="${pref}expectativas" rows="3">${paciente ? paciente.expectativas : ""}</textarea>
+      </div>
+      ${tipo==="alta"?'<div id="expedienteAsignado"></div>':''}
+      <div class="mt-3 mb-3">
+        <button type="submit" class="btn btn-${tipo==="alta"?"success":"warning"}">${tipo==="alta"?"Guardar Paciente":"Guardar cambios"}</button>
+        ${tipo==="mod"?'<button type="button" class="btn btn-secondary ms-2" onclick="mostrarModificaciones()">Cancelar</button>':''}
+      </div>
+    </form>
+  `;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Historia Clínica - Gestión de Pacientes</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="styles.css" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">Historia Clínica</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0" id="mainMenu">
+          <li class="nav-item"><a class="nav-link active" href="#" data-section="altas">Altas</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" data-section="bajas">Bajas</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" data-section="modificaciones">Modificaciones</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" data-section="consultas">Consultas</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" data-section="reportes">Reportes</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+  <div class="container my-4">
+    <div id="content"></div>
+  </div>
+  <script src="app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+body {
+  background-color: #f8f9fa;
+}
+.card {
+  box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+}
+.badge-estado {
+  font-size:1em;
+  padding:0.3em 0.7em;
+}
+input[type="file"] {
+  padding: 7px;
+}
+textarea {
+  resize: vertical;
+}
+textarea.wide {
+  min-height: 80px;
+}
+.form-label {
+  font-weight: bold;
+}
